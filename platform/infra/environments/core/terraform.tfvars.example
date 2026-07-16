@@ -1,0 +1,4 @@
+aws_region  = "ap-southeast-2"
+domain_name = "example.com" # REQUIRED — see platform/knowledge/open-questions/domain-name.md
+
+# create_hosted_zone = false  # true if Route53 doesn't already have a zone for domain_name

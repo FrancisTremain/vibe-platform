@@ -1,0 +1,18 @@
+# Security/network/IAM-relevant paths require human review at merge time,
+# per the platform doc's non-negotiable constraint: "every security/
+# design-boundary widening decision requires a human." Agent sessions may
+# prepare and commit changes to these paths but should not expect or need
+# merge rights.
+#
+# Replace @FrancisTremain below with the actual reviewer(s)/team once
+# more than one human is involved — left as the repo owner for now since
+# that's the only confirmed human in the loop tonight.
+
+/platform/infra/bootstrap/               @FrancisTremain
+/platform/infra/**/iam.tf                @FrancisTremain
+/platform/infra/**/*iam*.tf              @FrancisTremain
+/platform/infra/**/alb-listener-rules.tf @FrancisTremain
+/platform/governance/waf/                @FrancisTremain
+/platform/governance/**/*oidc*           @FrancisTremain
+/.github/CODEOWNERS                      @FrancisTremain
+/.github/workflows/                      @FrancisTremain
