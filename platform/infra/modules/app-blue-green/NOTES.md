@@ -5,14 +5,12 @@ check pass without the underlying goal being genuinely true, stop and
 write a note here instead") — nothing here was blocking, so the module
 was written and validated, but these are real, known-incomplete pieces:
 
-1. **Task security group egress is `0.0.0.0/0`**, not scoped to the
-   egress-proxy SG + VPC-endpoint SG. Phase 9.9 asks for default-deny
-   network isolation independent of IAM. Needs `environments/core` to
-   publish the egress-proxy and VPC-endpoint security group IDs via SSM
-   (only the egress-proxy one currently is —
-   `/platform/egress-proxy/security-group-id`), then this module's
-   `aws_security_group.task` egress rule needs to reference those SG IDs
-   instead of a CIDR block.
+1. ~~Task security group egress is `0.0.0.0/0`~~ — **fixed 2026-07-17**:
+   `aws_security_group.task` now has two scoped egress rules (port 3128
+   to `var.egress_proxy_security_group_id`, port 443 to
+   `var.vpc_endpoints_security_group_id`), both required inputs sourced
+   from `environments/core`'s SSM outputs. No `0.0.0.0/0` egress remains
+   on this module's resources.
 2. **No cross-app deny is explicit** — nothing here stops app A's task
    role from being granted access to app B's resources by a future
    Terraform change; the ABAC conditions only scope what THIS role gets,

@@ -218,11 +218,24 @@ resource "aws_security_group" "fix_agent" {
   description = "Fix-agent task: no inbound, egress via the platform proxy/endpoints only"
   vpc_id      = aws_vpc.this.id
 
+  # Same Phase 9.9 scoping as modules/app-blue-green's task SG — the
+  # fix-agent needs the proxy (to reach github.com/api.anthropic.com) and
+  # the interface endpoints (its own image pull/log delivery), nothing
+  # else.
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"] # narrow once network isolation (9.9) lands, same gap as modules/app-blue-green
+    description     = "To the egress proxy (HTTP_PROXY target)"
+    from_port       = 3128
+    to_port         = 3128
+    protocol        = "tcp"
+    security_groups = [aws_security_group.egress_proxy.id]
+  }
+
+  egress {
+    description     = "To platform interface endpoints (ECR pull, log delivery)"
+    from_port       = 443
+    to_port         = 443
+    protocol        = "tcp"
+    security_groups = [aws_security_group.vpc_endpoints.id]
   }
 
   tags = {

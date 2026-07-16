@@ -15,6 +15,7 @@ locals {
     "/platform/ecs/cluster-arn"                 = aws_ecs_cluster.this.arn
     "/platform/ecs/task-execution-role-arn"     = aws_iam_role.ecs_task_execution.arn
     "/platform/egress-proxy/security-group-id"  = aws_security_group.egress_proxy.id
+    "/platform/vpc-endpoints/security-group-id" = aws_security_group.vpc_endpoints.id
     "/platform/egress-proxy/dns-name"           = "egress-proxy.${aws_service_discovery_private_dns_namespace.this.name}"
     "/platform/egress-proxy/denied-alarm-name"  = aws_cloudwatch_metric_alarm.denied_domain.alarm_name
     "/platform/egress-proxy/denied-alarm-arn"   = aws_cloudwatch_metric_alarm.denied_domain.arn

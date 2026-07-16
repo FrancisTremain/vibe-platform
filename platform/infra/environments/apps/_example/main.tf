@@ -42,6 +42,8 @@ locals {
     "/platform/ecs/task-execution-role-arn",
     "/platform/dynamodb/governor-table",
     "/platform/dynamodb/parked-tasks-table",
+    "/platform/egress-proxy/security-group-id",
+    "/platform/vpc-endpoints/security-group-id",
   ]
 }
 
@@ -73,6 +75,9 @@ module "app" {
   domain_name                 = data.aws_route53_zone.platform.name
   governor_table_name         = data.aws_ssm_parameter.platform["/platform/dynamodb/governor-table"].value
   parked_tasks_table_name     = data.aws_ssm_parameter.platform["/platform/dynamodb/parked-tasks-table"].value
+
+  egress_proxy_security_group_id  = data.aws_ssm_parameter.platform["/platform/egress-proxy/security-group-id"].value
+  vpc_endpoints_security_group_id = data.aws_ssm_parameter.platform["/platform/vpc-endpoints/security-group-id"].value
 }
 
 output "app_url" {

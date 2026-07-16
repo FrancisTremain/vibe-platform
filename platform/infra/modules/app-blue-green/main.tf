@@ -33,12 +33,24 @@ resource "aws_security_group" "task" {
     security_groups = [var.alb_security_group_id]
   }
 
+  # Phase 9.9: scoped to exactly the two things a task legitimately needs
+  # outbound — the egress proxy (the app's own HTTP_PROXY-routed calls)
+  # and the platform's interface endpoints (ECR/logs, needed for the
+  # container lifecycle itself). No 0.0.0.0/0 egress at all.
   egress {
-    description = "To the egress proxy and platform interface endpoints only, not 0.0.0.0/0"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"] # narrowed to specific SGs once network isolation (9.9) rules land; see NOTES.md
+    description     = "To the egress proxy (HTTP_PROXY target)"
+    from_port       = 3128
+    to_port         = 3128
+    protocol        = "tcp"
+    security_groups = [var.egress_proxy_security_group_id]
+  }
+
+  egress {
+    description     = "To platform interface endpoints (ECR pull, log delivery)"
+    from_port       = 443
+    to_port         = 443
+    protocol        = "tcp"
+    security_groups = [var.vpc_endpoints_security_group_id]
   }
 
   tags = {

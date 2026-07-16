@@ -76,6 +76,16 @@ variable "alb_security_group_id" {
   type = string
 }
 
+variable "egress_proxy_security_group_id" {
+  description = "From /platform/egress-proxy/security-group-id — scopes the task SG's egress instead of 0.0.0.0/0 (Phase 9.9)."
+  type        = string
+}
+
+variable "vpc_endpoints_security_group_id" {
+  description = "From /platform/vpc-endpoints/security-group-id — scopes the task SG's egress for ECR/logs access (Phase 9.9)."
+  type        = string
+}
+
 variable "alb_https_listener_arn" {
   type = string
 }
