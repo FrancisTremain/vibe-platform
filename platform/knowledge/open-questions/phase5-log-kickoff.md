@@ -1,23 +1,42 @@
 ---
 status: open
 occurred_at: 2026-07-17
-evidence: [platform/infra/modules/app-blue-green/logs.tf]
+last_reinforced_at: 2026-07-17
+evidence: [platform/infra/lambdas/log-kickoff, platform/infra/environments/core/log-kickoff.tf]
 ---
 
-# Phase 5 log-triggered agent kickoff Lambda not built yet
+# Phase 5 log-triggered agent kickoff — now partially built
 
-`modules/app-blue-green` accepts `log_subscription_destination_arn` (default
-`null`) so an app's CloudWatch log group *can* subscribe to a Lambda that
-classifies errors and kicks off a fix-and-PR agent run, per the doc's
-Phase 5. That Lambda itself — classification, governor check,
-prompt-injection framing, Step Functions state machine — doesn't exist
-yet.
+Update: this was fully unbuilt as of the last entry; now real and tested:
 
-**Not blocking**: apps deploy and run fine without it; they just don't
-get automatic error-triggered agent fixes yet.
+- `classify.py` — trigger/severity classification, the mechanical bypass
+  rule, and a regex prompt-injection pre-filter. 8 unit tests.
+- `handler.py` — decodes the CloudWatch Logs subscription payload, calls
+  the governor Lambda, starts the Step Functions execution.
+- A Step Functions state machine (`GovernorCheck` -> `PromptInjectionGate`
+  -> `RunFixAgent`/`EscalateForInjectionReview`) with failure handling.
+- `modules/app-blue-green`'s `log_subscription_destination_arn` can now
+  be wired to this Lambda's ARN (previously always `null` since nothing
+  existed to point at) — not yet done in `environments/apps/_example`,
+  since wiring it means committing to using it for a real app.
 
-**Needs from you**: not a decision, just sequencing — this is real,
-non-trivial build work (the doc's own suggested build session budgets
-$200/8h for platform-infra's Phases 1,2,4,5,8,9.1,9.9,10 combined). Next
-in line after tonight's Phase 1/2 scaffolding, if you want me to keep
-going on it.
+**Still not real**:
+- The Haiku prompt-injection classification the doc requires — see
+  `phase5-haiku-injection-check.md`. The state machine's gate currently
+  only has the regex pre-filter behind it.
+- The fix-agent's actual container image — the ECS task definition runs
+  a `busybox:latest` placeholder that does nothing. No `claude -p`
+  invocation, no repo checkout, no fix-and-PR logic exists yet.
+- GitHub escalation-issue filing on ambiguous/stuck cases — stubbed in
+  `handler.py`, same gap as `phase3-dispatcher.md`.
+
+**Not blocking**: `terraform validate` passes; the orchestration
+plumbing (governor check -> injection gate -> ECS RunTask -> failure
+handling) is provable today even with a placeholder image and a stubbed
+Haiku call — replacing those two doesn't require touching the state
+machine's shape.
+
+**Needs from you**: sequencing — the real fix-agent image is a
+substantial build (whatever `claude -p` invocation + repo access +
+fix-and-PR instruction looks like) — worth scoping as its own session
+rather than folding into infra scaffolding.
