@@ -30,68 +30,81 @@ Phase 0 in progress:
 
 ## Overnight build (2026-07-17), while Phase 0's remaining items waited on you
 
-Written and `terraform validate`'d (via `make check` — see `/Makefile`),
-**not applied** — see
+Everything below is written and `terraform validate`'d (`make check` —
+fmt + validate across 5 root modules + gitleaks, all green) or unit
+tested where it's application code — **nothing has been applied to real
+AWS** beyond the Phase 0 bootstrap. See
 [open-questions/domain-name.md](platform/knowledge/open-questions/domain-name.md)
-for why, and
+(blocks applying Phase 1 for real) and
 [assumptions/2026-07-17-no-unsupervised-apply.md](platform/knowledge/assumptions/2026-07-17-no-unsupervised-apply.md)
-for the reasoning on holding off applying real infra unsupervised more
-generally:
+(why nothing gets applied unsupervised).
 
-- [x] `platform/infra/environments/state-backend` — S3 Terraform state
-      bucket, versioned/encrypted/TLS-only.
-- [x] `platform/infra/environments/core` (Phase 1) — VPC, ALB (HTTPS-only,
-      ACM + Route53), ECS cluster, egress proxy (Squid, Fargate),
-      DynamoDB governor/parked-tasks tables, CodeArtifact, SSM outputs.
-      **Blocked on `domain_name`** — see the open question above.
-- [x] `platform/infra/modules/app-blue-green` (Phase 2) — reusable
-      per-app module: ECR, ECS blue/green service, CodeDeploy with native
-      canary traffic shifting, ABAC-scoped per-app task role (Phase 9.9
-      pulled forward), force-target listener rules. Validated via
+**Terraform** (`platform/infra/`, all in `environments/core` unless noted):
+- [x] `environments/state-backend` — S3 Terraform state bucket.
+- [x] `environments/core` (Phase 1) — VPC, ALB, ECS cluster, egress proxy,
+      DynamoDB, CodeArtifact, SSM outputs.
+- [x] `modules/app-blue-green` (Phase 2) — reusable per-app module: ECR,
+      ECS blue/green + native CodeDeploy canary, ABAC task role (Phase
+      9.9), force-target listener rules. Validated via
       `environments/apps/_example`.
-- [x] `platform/governance` (Phase 3 schema + Phase 9.1 WAF) — escalation
-      issue templates, `CODEOWNERS`, `CONTRIBUTING.md`, and a WAF Web ACL
-      (managed core rules + rate limit + force-target shape-check)
-      associated with the platform ALB via SSM. SQS dispatcher automation
-      not built yet.
-- [x] `platform/infra/lambdas/governor` (Phase 4, partial) — rolling-window
-      token reservation + reconciliation, **11 unit tests passing**, no
-      AWS needed to run them (`cd platform/infra/lambdas/governor && pip
-      install -r requirements-dev.txt && pytest`). The monthly
-      floor/fairness-allocation policy (steps 6-7) is a real product
-      decision, not implemented — see open-questions.
-- [x] `platform/infra/lambdas/internal-auth` (Phase 9.1) — KMS-signed
-      `X-Internal-Auth` token mint/verify, **6 unit tests passing**. Real
-      limitation, not glossed over: WAF can't call KMS, so it only checks
-      the header's shape — see
-      `open-questions/phase9-1-waf-cannot-verify-kms.md` for what actual
-      verification needs.
-- [x] `platform/infra/environments/core/landing-page.tf` (Phase 8) —
-      CloudFront + S3 deploy footnote at `status.<domain>`. Nothing writes
-      `deploys/<app>.json` yet (no CodeDeploy lifecycle hook built) — see
-      open-questions.
-- [x] `platform/knowledge` (Phase 6 structure) — `open-questions/` (9
-      entries) and `assumptions/` (3 entries) hold tonight's full decision
-      record; read those before anything else in the morning.
-- [x] Root `Makefile` + `.github/workflows/ci.yml` (Phase 7) — `make
-      check` (fmt, validate x5 root modules, gitleaks) passes clean as of
-      this commit.
+- [x] Phase 9.9 network isolation — task/fix-agent security groups scoped
+      to the egress-proxy + VPC-endpoints SGs, no `0.0.0.0/0` egress
+      anywhere. Plus a platform-wide ABAC cross-app IAM deny guardrail on
+      every app task role.
+- [x] `platform/governance/waf` (Phase 9.1) — WAF Web ACL (managed core
+      rules, rate limit, force-target/internal-auth shape check).
+- [x] `landing-page.tf` (Phase 8) — CloudFront + S3 deploy footnote at
+      `status.<domain>`.
+- [x] `log-kickoff.tf` (Phase 5) — deploys the governor Lambda (below) for
+      the first time, plus the log-kickoff classifier Lambda and a Step
+      Functions state machine; fix-agent ECS task runs a placeholder image
+      on purpose.
+- [x] `internal-auth.tf` (Phase 9.1) — KMS signing key + mint/verify Lambdas.
+- [x] `phase10-failover.tf` — blue/green egress-proxy services +
+      CloudWatch-alarm-backed Route53 failover. **Unverified against real
+      AWS** — see the low-confidence assumption entry.
 
-**Not started**: Phase 5 (log-triggered agent kickoff — Lambda +
-classification + Step Functions), Phase 3's actual SQS dispatcher (schema
-only tonight), Phase 4's monthly allocator, Phase 6's distillation
-Lambda, Phase 9.9's network-level (SG-to-SG) isolation, Phase 10's
-dual-proxy failover. Each logged as its own open-question with what
-specifically is missing.
+**Application code, unit tested, no AWS needed to run the tests**
+(`pip install -r requirements-dev.txt && pytest` in each directory):
+- [x] `lambdas/governor` (Phase 4, partial) — rolling-window reservation +
+      reconciliation. **11 tests.** Monthly fairness-floor policy (doc
+      steps 6-7) needs a human product decision, not implemented.
+- [x] `lambdas/internal-auth` (Phase 9.1) — KMS token payload/expiry logic.
+      **6 tests.** WAF can't verify a KMS signature (architectural limit,
+      not a shortcut) — real verification point still needs a decision.
+- [x] `lambdas/log-kickoff` (Phase 5) — trigger/severity classification,
+      the mechanical governor-bypass rule, a prompt-injection regex
+      pre-filter. **8 tests.** Haiku injection check and the real
+      fix-agent image are loud `NotImplementedError` stubs, not silent
+      no-ops.
+- [x] `lambdas/distillation` (Phase 6) — frontmatter schema, citation-based
+      promotion, decay-sweep, PII regex pre-filter. **21 tests** (one
+      dogfoods a real file from `platform/knowledge/`). Logic only — no
+      handler/Terraform/deployment yet.
+- [x] `platform/governance` (Phase 3 schema) — escalation issue templates,
+      `CODEOWNERS`, `CONTRIBUTING.md`. SQS dispatcher automation not built.
+- [x] `platform/knowledge` (Phase 6 structure) — `open-questions/` (10
+      entries) and `assumptions/` (4 entries) hold the full decision
+      record; **read those before anything else.**
+- [x] Root `Makefile` + `.github/workflows/ci.yml` (Phase 7).
+
+**46 unit tests total, all passing, zero AWS credentials required to run
+any of them.**
+
+**Not started at all**: Phase 3's SQS dispatcher, Phase 4's monthly
+allocator, Phase 6's event trigger/Haiku clustering/PR-writing, Phase 5's
+real fix-agent image, Phase 9.1's real signature-verification call site,
+Phase 10's CI gate. Each has its own `open-questions/` entry — most are
+blocked on either a live Anthropic API key, GitHub App credentials, or a
+real product/policy decision, not on more Terraform.
 
 **Read first**: everything under
 [platform/knowledge/open-questions/](platform/knowledge/open-questions/)
-— nothing there is blocking what's already built, but several are worth
-a real decision before the next round (most importantly the domain name,
-which blocks actually applying Phase 1, and the WAF/KMS verification gap,
-which is a real — if currently inert — security hole).
+— nothing there blocks what's already built, but several want a real
+decision (domain name; the WAF/KMS verification gap; Phase 4's fairness
+policy).
 
 All of tonight's work is on branch `build/overnight-phase1-2-3-7`
-(3 commits), not merged to `main`, not pushed to the remote. `main` is
-untouched. Review the diff, and Phase 1+ apply itself starts once you've
-reviewed the plan and the domain question above.
+(10 commits), not merged to `main`, not pushed to the remote. `main` is
+untouched. Review the diff; Phase 1+ apply starts once you've reviewed
+the plan and the domain question above.
