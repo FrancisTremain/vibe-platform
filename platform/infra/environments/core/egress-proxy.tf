@@ -64,8 +64,20 @@ resource "aws_cloudwatch_log_group" "egress_proxy" {
   retention_in_days = 14
 }
 
+# Phase 10: blue (index 0) + green (index 1), one per AZ (var.az_count
+# must be >= 2 for this to be meaningful — it is, per variables.tf's
+# default). See phase10-failover.tf for the health check + DNS failover
+# wiring on top of these two services. Each gets its own Cloud
+# Map-registered hostname; phase10-failover.tf adds the plain
+# "egress-proxy.dark-factory.internal" name apps actually use, failing
+# over between the two.
+locals {
+  proxy_slots = ["blue", "green"]
+}
+
 resource "aws_ecs_task_definition" "egress_proxy" {
-  family                   = "dark-factory-egress-proxy"
+  count                    = length(local.proxy_slots)
+  family                   = "dark-factory-egress-proxy-${local.proxy_slots[count.index]}"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = 256
@@ -85,7 +97,7 @@ resource "aws_ecs_task_definition" "egress_proxy" {
         options = {
           "awslogs-group"         = aws_cloudwatch_log_group.egress_proxy.name
           "awslogs-region"        = var.aws_region
-          "awslogs-stream-prefix" = "squid"
+          "awslogs-stream-prefix" = "squid-${local.proxy_slots[count.index]}"
         }
       }
     }
@@ -93,33 +105,37 @@ resource "aws_ecs_task_definition" "egress_proxy" {
 }
 
 resource "aws_ecs_service" "egress_proxy" {
-  name            = "egress-proxy"
+  count           = length(local.proxy_slots)
+  name            = "egress-proxy-${local.proxy_slots[count.index]}"
   cluster         = aws_ecs_cluster.this.id
-  task_definition = aws_ecs_task_definition.egress_proxy.arn
+  task_definition = aws_ecs_task_definition.egress_proxy[count.index].arn
   desired_count   = 1
   launch_type     = "FARGATE"
 
   network_configuration {
-    subnets          = aws_subnet.public[*].id
+    subnets          = [aws_subnet.public[count.index].id]
     security_groups  = [aws_security_group.egress_proxy.id]
     assign_public_ip = true
   }
 
   service_registries {
-    registry_arn = aws_service_discovery_service.egress_proxy.arn
+    registry_arn = aws_service_discovery_service.egress_proxy[count.index].arn
   }
 }
 
-# Private DNS name so app tasks reference the proxy as
-# "egress-proxy.dark-factory.internal:3128" via HTTP_PROXY instead of a
-# raw IP (a single Fargate task's IP changes on every replacement).
+# Private DNS namespace. phase10-failover.tf adds the top-level
+# "egress-proxy.dark-factory.internal" record directly into this
+# namespace's hosted zone; the per-slot names below
+# ("egress-proxy-blue"/"egress-proxy-green") are separate names Cloud Map
+# manages automatically as each service's tasks are replaced.
 resource "aws_service_discovery_private_dns_namespace" "this" {
   name = "dark-factory.internal"
   vpc  = aws_vpc.this.id
 }
 
 resource "aws_service_discovery_service" "egress_proxy" {
-  name = "egress-proxy"
+  count = length(local.proxy_slots)
+  name  = "egress-proxy-${local.proxy_slots[count.index]}"
 
   dns_config {
     namespace_id = aws_service_discovery_private_dns_namespace.this.id
