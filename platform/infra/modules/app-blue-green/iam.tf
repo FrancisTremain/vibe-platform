@@ -91,6 +91,22 @@ data "aws_iam_policy_document" "task" {
 
   # Explicitly no iam:PassRole statement at all — this role has no
   # legitimate reason to pass any role to anything.
+
+  # Phase 9.1: invoke rights on the internal-auth mint Lambda, IAM-gated
+  # per the doc ("ties trust to IAM identity instead of a rotated static
+  # secret") rather than via a Lambda resource policy. Only granted once
+  # environments/core has actually published the ARN — see
+  # platform/knowledge/open-questions/phase9-1-internal-auth.md for the
+  # remaining verification-side gap this doesn't close by itself.
+  dynamic "statement" {
+    for_each = var.internal_auth_lambda_arn == null ? [] : [1]
+    content {
+      sid       = "InvokeInternalAuthMint"
+      effect    = "Allow"
+      actions   = ["lambda:InvokeFunction"]
+      resources = [var.internal_auth_lambda_arn]
+    }
+  }
 }
 
 resource "aws_iam_role_policy" "task" {

@@ -10,12 +10,16 @@ Escalation schema, CODEOWNERS, WAF ACL, OIDC federation, GitHub Apps
 - `CODEOWNERS` (repo-root `.github/CODEOWNERS`, since this is a monorepo)
   gating IAM/network/security paths.
 
-## Not done yet
+## Done tonight (cont.)
 
-- **WAF Web ACL** (9.1) — needs `platform/infra/environments/core`'s KMS
-  key/Lambda ARNs (not built — see
-  `platform/knowledge/open-questions/phase9-1-internal-auth.md`), so this
-  can't be meaningfully written until that exists.
+- **WAF Web ACL** (`waf/`) — AWS Managed Core Rule Set, rate-based rule,
+  and a force-target/internal-auth shape-check rule, associated with the
+  platform ALB via its SSM-published ARN. The internal-auth check is
+  presence/shape only — see
+  `platform/knowledge/open-questions/phase9-1-waf-cannot-verify-kms.md`
+  for why real cryptographic verification can't live in WAF itself.
+
+## Not done yet
 - **checkov/tfsec required CI check** (9.4) — belongs in Phase 7's CI
   workflow; see `/Makefile` and `.github/workflows/`.
 - **SQS escalation dispatcher** (Phase 3 automation) — see

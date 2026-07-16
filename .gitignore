@@ -17,6 +17,10 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# archive_file-built Lambda zips (rebuilt from platform/infra/lambdas/ on
+# every plan/apply)
+**/.build/
+
 # Claude Code verification artifacts and agent scratch notes are kept,
 # but not editor/OS junk
 .DS_Store

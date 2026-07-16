@@ -11,7 +11,8 @@ SHELL := C:/PROGRA~1/Git/bin/bash.exe
 TF_ROOTS := platform/infra/bootstrap \
             platform/infra/environments/state-backend \
             platform/infra/environments/core \
-            platform/infra/environments/apps/_example
+            platform/infra/environments/apps/_example \
+            platform/governance/waf
 
 .PHONY: check
 check: fmt-check validate secrets-scan
