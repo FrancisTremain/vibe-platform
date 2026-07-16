@@ -114,3 +114,43 @@ resource "aws_iam_role_policy" "task" {
   role   = aws_iam_role.task.id
   policy = data.aws_iam_policy_document.task.json
 }
+
+# Phase 9.9 platform-wide guardrail (NOTES.md gap #2): the statements
+# above are scoped grants for THIS app's own resources — they don't stop
+# a future Terraform change from also granting this role access to app
+# B's resources. This second policy is the belt-and-suspenders backstop,
+# mirroring platform/infra/bootstrap/iam-deny-policy.tf's pattern but for
+# app-to-app isolation instead of project-tag isolation: deny outright if
+# the resource's app_name tag doesn't match this role's OWN app_name tag,
+# using the aws:PrincipalTag/aws:ResourceTag ABAC comparison. *IfExists
+# means untagged resources (e.g. the shared governor/parked_tasks tables,
+# which are scoped by dynamodb:LeadingKeys instead of a resource tag) are
+# unaffected — this only bites on resources that DO carry an app_name tag
+# or would carry the wrong one.
+data "aws_iam_policy_document" "task_abac_deny_guardrail" {
+  statement {
+    sid    = "DenyCrossAppResourceAccess"
+    effect = "Deny"
+
+    actions = [
+      "ecs:DescribeServices", "ecs:UpdateService", "ecs:DescribeTasks",
+      "ecs:StopTask", "ecs:RegisterTaskDefinition",
+      "ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:PutImage",
+      "logs:PutLogEvents", "logs:CreateLogStream", "logs:GetLogEvents",
+    ]
+
+    resources = ["*"]
+
+    condition {
+      test     = "StringNotEqualsIfExists"
+      variable = "aws:ResourceTag/app_name"
+      values   = ["$${aws:PrincipalTag/app_name}"]
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "task_abac_deny_guardrail" {
+  name   = "dark-factory-${var.app_name}-abac-deny-guardrail"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.task_abac_deny_guardrail.json
+}

@@ -11,17 +11,16 @@ was written and validated, but these are real, known-incomplete pieces:
    `var.vpc_endpoints_security_group_id`), both required inputs sourced
    from `environments/core`'s SSM outputs. No `0.0.0.0/0` egress remains
    on this module's resources.
-2. **No cross-app deny is explicit** — nothing here stops app A's task
-   role from being granted access to app B's resources by a future
-   Terraform change; the ABAC conditions only scope what THIS role gets,
-   they don't add a platform-wide guardrail like
-   `platform/infra/bootstrap/iam-deny-policy.tf` does for the CI role. A
-   parallel tag-deny policy scoped to `aws:PrincipalTag/app_name` vs
-   `aws:ResourceTag/app_name` (the doc's actual Phase 9.9 ask) would be
-   the completed version — this module gives each app its own
-   thoughtfully-scoped permissions, but doesn't yet add the
-   belt-and-suspenders deny layer bootstrap's guardrail does at the
-   platform level.
+2. ~~No cross-app deny is explicit~~ — **fixed 2026-07-17**:
+   `aws_iam_role_policy.task_abac_deny_guardrail` denies ECS/ECR/logs
+   actions whenever the resource's `app_name` tag doesn't match the
+   calling role's own `app_name` tag (`aws:ResourceTag/app_name` vs
+   `${aws:PrincipalTag/app_name}` — verified the policy-variable escaping
+   renders literally, not Terraform-interpolated, via a scratch
+   `terraform apply` with credential validation skipped). `*IfExists`
+   means the shared, untagged governor/parked_tasks tables are unaffected
+   — those are scoped by `dynamodb:LeadingKeys` instead, a separate
+   mechanism this guardrail doesn't need to touch.
 3. **`listener_rule_priority_base` collision is manual.** Nothing
    enforces uniqueness across apps sharing the listener — each app's
    `environments/apps/<name>/main.tf` picking its own base is a
