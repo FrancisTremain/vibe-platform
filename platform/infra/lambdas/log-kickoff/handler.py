@@ -1,19 +1,26 @@
 """Phase 5 orchestrator: CloudWatch Logs subscription filter -> this
-Lambda -> (classify -> governor check -> Haiku injection check) ->
-EventBridge/Step Functions.
+Lambda -> classify -> governor check -> Step Functions.
 
-What's real here: decoding the CloudWatch Logs subscription payload,
-calling classify.py, calling the governor Lambda (Phase 4), and starting
-the Step Functions execution (state-machine.asl.json) with the log
-content explicitly wrapped as untrusted data.
+Design decision (2026-07-17, superseding an earlier draft of this
+comment): this is a "check and merge if it looks good, escalate only
+sometimes" factory, not a "human reviews every fix" one. There is
+deliberately NO per-event LLM classification call (no Haiku
+prompt-injection check) — that idea is rejected, not just deferred. The
+layered defense instead is: the free regex pre-filter (classify.py's
+looks_suspicious), required CI checks (tests/build/lint + tfsec/checkov)
+that a bad diff can't pass regardless of who wrote it, CODEOWNERS forcing
+human review on IAM/network/security paths no matter how confident the
+agent is, and the network/IAM isolation already built limiting blast
+radius. See platform/knowledge/open-questions/phase5-haiku-injection-check.md
+for the full reasoning and
+platform/knowledge/open-questions/phase5-branch-protection.md for the one
+real gap this surfaces (none of the above is enforced at the GitHub
+level yet without a branch protection rule).
 
-What's stubbed, clearly marked: the actual Haiku prompt-injection
-classification call (needs a real Anthropic API key/client wired in —
-not done tonight) and the GitHub escalation-issue creation (needs the
-GitHub App credentials from Phase 0, also not wired). Both raise
-NotImplementedError with a pointer to the relevant open-question rather
-than silently no-op'ing, so a real invocation fails loudly instead of
-pretending to have checked something it didn't.
+What's stubbed, clearly marked: GitHub escalation-issue creation on the
+FAILURE path (needs the GitHub App credentials from Phase 0, not wired
+yet) — raises NotImplementedError with a pointer to the relevant
+open-question rather than silently no-op'ing.
 """
 
 from __future__ import annotations
@@ -44,23 +51,14 @@ def _decode_subscription_event(event: dict) -> list[str]:
     return [e["message"] for e in payload.get("logEvents", [])]
 
 
-def _check_for_prompt_injection(raw_line: str) -> bool:
-    """The doc's required step: 'A cheap Haiku classification step runs
-    before the content reaches the fix agent.' Not implemented tonight —
-    see platform/knowledge/open-questions/phase5-haiku-injection-check.md.
-    classify.py's looks_suspicious() regex pre-filter still runs (see
-    handler below) and is NOT a substitute for this.
-    """
-    raise NotImplementedError(
-        "Haiku prompt-injection classification not wired up yet — "
-        "see platform/knowledge/open-questions/phase5-haiku-injection-check.md"
-    )
-
-
 def _file_escalation_issue(app_id: str, classification, reason: str) -> None:
-    """Phase 3: file an escalation:app GitHub issue. Not implemented
-    tonight — needs the GitHub App credentials from Phase 0 item 4. See
-    platform/knowledge/open-questions/phase3-dispatcher.md.
+    """Phase 3: file an escalation:app GitHub issue — the FAILURE-path
+    escalation only (state machine EscalateForInjectionReview /
+    EscalateForTaskFailure), not something that runs on every event. Not
+    yet wired to those Step Functions failure states (would be an
+    EventBridge rule on execution-failed -> this), and not implemented
+    tonight regardless — needs the GitHub App credentials from Phase 0
+    item 4. See platform/knowledge/open-questions/phase3-dispatcher.md.
     """
     raise NotImplementedError(
         "GitHub escalation issue creation not wired up yet — "

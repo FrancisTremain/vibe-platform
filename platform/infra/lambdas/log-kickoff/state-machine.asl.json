@@ -1,5 +1,5 @@
 {
-  "Comment": "Phase 5: governor check already happened in the triggering Lambda (handler.py) before this execution started — GovernorCheck here is a checkpoint/audit state, not a second enforcement point. PromptInjectionGate uses only the cheap regex pre-filter for now (see phase5-haiku-injection-check.md); it is NOT the doc's required Haiku call.",
+  "Comment": "Phase 5: 'check and merge if it looks good, escalate only sometimes' — RunFixAgent is the happy path, both Escalate* states are exception paths, not the default. GovernorCheck already happened in the triggering Lambda (handler.py) before this execution started; the Pass state here is a checkpoint/audit, not a second enforcement point. PromptInjectionGate uses the regex pre-filter by design, not as a placeholder for an LLM call — see phase5-haiku-injection-check.md for why a per-event Haiku classification call was rejected (cost + the layered defense of CI checks/CODEOWNERS/network isolation covers this instead).",
   "StartAt": "GovernorCheck",
   "States": {
     "GovernorCheck": {
@@ -23,7 +23,7 @@
     "EscalateForInjectionReview": {
       "Type": "Fail",
       "Error": "PromptInjectionSuspected",
-      "Cause": "Log content matched the suspicious-content pre-filter; a human/platform-agent review is required before this content reaches a fix agent. See platform/knowledge/open-questions/phase5-haiku-injection-check.md and phase3-dispatcher.md — automatic escalation-issue filing isn't wired up yet, so this currently only fails the execution visibly rather than silently proceeding."
+      "Cause": "Log content matched the suspicious-content pre-filter — one of the 'escalate only sometimes' exception cases, not the normal path. A human review is required before this content reaches a fix agent. See platform/knowledge/open-questions/phase3-dispatcher.md — automatic escalation-issue filing isn't wired up yet, so this currently only fails the execution visibly rather than silently proceeding."
     },
     "RunFixAgent": {
       "Type": "Task",

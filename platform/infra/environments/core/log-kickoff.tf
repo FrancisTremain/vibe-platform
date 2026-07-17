@@ -4,8 +4,11 @@
 # - The classifier Lambda (handler.py + classify.py) is real and tested.
 # - The Step Functions state machine is real and reaches a named
 #   GovernorCheck state (the build doc's own verification bar for Phase
-#   5), then gates on the cheap regex pre-filter (NOT the required Haiku
-#   call — see phase5-haiku-injection-check.md).
+#   5), then gates on the regex pre-filter by design — no per-event LLM
+#   call backs it up; see phase5-haiku-injection-check.md for why that
+#   was rejected in favor of required CI checks + CODEOWNERS + network
+#   isolation. This is a "merge if it looks good, escalate only
+#   sometimes" factory, not a human-reviews-everything one.
 # - The "fix-agent" ECS task definition below runs a PLACEHOLDER image
 #   (busybox) that does nothing — there is no real "claude -p with repo
 #   access and fix-and-PR instructions" container built yet. Wiring the

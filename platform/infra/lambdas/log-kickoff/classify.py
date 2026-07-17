@@ -1,9 +1,10 @@
 """Phase 5 step 1 — cheap, pure classification of a single log event, no
 AWS/LLM calls. handler.py wraps this with the actual governor check
-(Phase 4) and the real Haiku prompt-injection classification call (this
-module only does a cheap regex *pre-filter* to skip that call for
-obviously-clean lines — see `looks_suspicious` docstring for why this is
-explicitly not a replacement for the doc's required Haiku step).
+(Phase 4). `looks_suspicious` (regex pre-filter) is the FINAL
+prompt-injection gate by design, not a stand-in for a Haiku call — see
+platform/knowledge/open-questions/phase5-haiku-injection-check.md for why
+a per-event LLM classification call was rejected in favor of this plus
+required CI checks, CODEOWNERS, and network/IAM isolation.
 """
 
 from __future__ import annotations
@@ -17,10 +18,12 @@ SEVERITIES = ("P1_outage", "P2_degraded", "P3_non_urgent")
 _CRITICAL_PATTERN = re.compile(r"\b(CRITICAL|FATAL|P1)\b", re.IGNORECASE)
 _ERROR_PATTERN = re.compile(r"\b(ERROR|Exception|Traceback)\b")
 
-# Cheap heuristic only — a false negative here just means the (mandatory,
-# separate) Haiku call still runs; a false positive just means an
-# unnecessary escalation. Never treat this as the security boundary
-# itself. See platform/knowledge/open-questions/phase5-haiku-injection-check.md.
+# Deliberately the ONLY prompt-injection check (no Haiku call backs this
+# up) — a false negative here proceeds to the fix agent relying on CI
+# checks/CODEOWNERS/network isolation instead; a false positive just
+# means an unnecessary escalation. See
+# platform/knowledge/open-questions/phase5-haiku-injection-check.md for
+# why this tradeoff was made deliberately.
 _SUSPICIOUS_PATTERNS = [
     re.compile(p, re.IGNORECASE)
     for p in [
