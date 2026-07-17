@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>dark-factory</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 4rem auto; padding: 0 1rem; }
+  .app { display: flex; justify-content: space-between; border-bottom: 1px solid #ddd; padding: 0.75rem 0; }
+  .sha { font-family: monospace; color: #666; }
+  .empty { color: #888; }
+</style>
+</head>
+<body>
+<h1>dark-factory</h1>
+<div id="apps" class="empty">Loading deploy status…</div>
+<script>
+// Fetches once on load, per the doc's design ("Landing page fetches once
+// via CloudFront, computes 'X minutes ago' client-side") — no polling.
+async function main() {
+  const el = document.getElementById("apps");
+  let manifest;
+  try {
+    manifest = await (await fetch("/deploys/manifest.json", { cache: "no-store" })).json();
+  } catch (e) {
+    el.textContent = "No deploy manifest yet.";
+    return;
+  }
+  if (!manifest.length) {
+    el.textContent = "No apps deployed yet.";
+    return;
+  }
+  el.className = "";
+  el.innerHTML = "";
+  for (const app of manifest) {
+    let deploy;
+    try {
+      deploy = await (await fetch(`/deploys/${app}.json`, { cache: "no-store" })).json();
+    } catch (e) {
+      continue;
+    }
+    const minutesAgo = Math.round((Date.now() - new Date(deploy.deployed_at)) / 60000);
+    const row = document.createElement("div");
+    row.className = "app";
+    row.innerHTML = `<span>${app}</span><span class="sha">${deploy.sha.slice(0, 7)} — ${minutesAgo}m ago</span>`;
+    el.appendChild(row);
+  }
+}
+main();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# Generated from squid.conf.tftpl by Terraform (egress-proxy.tf). Do not
+# edit the built image's copy directly — edit the template and rebuild.
+
+http_port 3128
+
+%{ for d in domains ~}
+acl allowed_domains dstdomain .${d} ${d}
+%{ endfor ~}
+
+
+acl SSL_ports port 443
+acl Safe_ports port 80
+acl Safe_ports port 443
+acl CONNECT method CONNECT
+
+http_access deny !Safe_ports
+http_access deny CONNECT !SSL_ports
+
+http_access allow allowed_domains
+http_access deny all
+
+# Denials are what feed the CloudWatch metric filter -> EventBridge rule
+# -> Phase 3 escalation queue. Keep this format stable.
+access_log stdio:/dev/stdout squid
+cache deny all

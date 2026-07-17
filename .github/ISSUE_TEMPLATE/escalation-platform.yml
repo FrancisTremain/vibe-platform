@@ -1,0 +1,48 @@
+name: Platform agent escalation
+description: The platform (senior/Opus-tier) agent is stuck, or an app escalation needs platform-level judgment, and needs a human.
+labels: ["escalation:platform", "needs-human"]
+body:
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - P1_outage
+        - P2_degraded
+        - P3_non_urgent
+    validations:
+      required: true
+  - type: checkboxes
+    id: security_posture
+    attributes:
+      label: Security posture check
+      description: Per the platform's non-negotiable rule, security/design-boundary widening always needs a human — this is not optional even at platform-agent tier.
+      options:
+        - label: This escalation involves a security, network, or IAM boundary change
+  - type: textarea
+    id: what_needed
+    attributes:
+      label: What's needed
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why this needs a human
+    validations:
+      required: true
+  - type: textarea
+    id: risk_assessment
+    attributes:
+      label: Platform agent's risk assessment
+      description: The platform agent may add a risk assessment here but never auto-approves this category.
+  - type: textarea
+    id: tried
+    attributes:
+      label: What was tried
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: Links

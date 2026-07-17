@@ -1,0 +1,11 @@
+aws_region = "us-east-1"
+github_org = "your-github-org"
+
+# Monorepo: one repo covers platform/infra, platform/governance, and
+# platform/knowledge, so this list normally has a single entry.
+github_repos = [
+  "your-github-org/vibe-platform",
+]
+
+# Leave commented to auto-detect the account's default VPC.
+# default_vpc_id = "vpc-xxxxxxxx"

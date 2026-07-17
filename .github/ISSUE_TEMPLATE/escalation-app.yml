@@ -1,0 +1,52 @@
+name: App agent escalation
+description: A worker (app-level) agent is stuck and needs the platform agent's help.
+labels: ["escalation:app"]
+body:
+  - type: input
+    id: app_name
+    attributes:
+      label: App name
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - P1_outage
+        - P2_degraded
+        - P3_non_urgent
+    validations:
+      required: true
+  - type: input
+    id: trigger_source
+    attributes:
+      label: Trigger source
+      description: e.g. customer_reported, log_kickoff, scheduled_check
+    validations:
+      required: true
+  - type: textarea
+    id: what_needed
+    attributes:
+      label: What's needed
+      description: The specific decision or action being escalated.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why this needs escalation
+      description: Why the app agent couldn't resolve this itself.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What was tried
+    validations:
+      required: true
+  - type: textarea
+    id: links
+    attributes:
+      label: Links
+      description: Logs, PRs, related issues, CloudWatch alarms.

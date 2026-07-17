@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Platform knowledge base
+    url: https://github.com/FrancisTremain/vibe-platform/tree/main/platform/knowledge
+    about: Check patterns/ and open-questions/ before filing a new escalation — it may already be answered.

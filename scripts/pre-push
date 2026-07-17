@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Phase 7 — same checks as CI, run locally before anything reaches
+# GitHub. Install with `make install-hooks`.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+make check
