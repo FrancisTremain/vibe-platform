@@ -12,7 +12,6 @@ TF_ROOTS := platform/infra/bootstrap \
             platform/infra/environments/state-backend \
             platform/infra/environments/core \
             platform/infra/environments/apps/_example \
-            platform/infra/environments/apps/vibesdk \
             platform/governance/waf
 
 .PHONY: check
